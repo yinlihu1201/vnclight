@@ -2,6 +2,8 @@
 
 该项目需要使用nginx作为代理
 
+提供了一个解压即用的nginx： nginx-1.23.1.zip
+
 # nginx.conf 配置如下
 
 若是遇到需要token，Authorization之类的需要增加相关的Header信息
