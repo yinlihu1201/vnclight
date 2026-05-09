@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>云平台 VNC 控制台</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #1e1e1e;
+      font-family: Arial, sans-serif;
+    }
+    #vnc_container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+    }
+    #control_bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      padding: 8px 16px;
+      border-radius: 6px;
+      z-index: 999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #vnc_url_input {
+      padding: 6px 10px;
+      width: 500px;
+      border: 1px solid #444;
+      border-radius: 4px;
+      background: #2d2d2d;
+      color: #fff;
+      outline: none;
+    }
+    #vnc_url_input:focus {
+      border-color: #409eff;
+    }
+    #control_bar button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background: #409eff;
+      color: white;
+      cursor: pointer;
+    }
+    #control_bar button:hover {
+      background: #66b1ff;
+    }
+  </style>
+</head>
+<body>
+  <div id="control_bar">
+    <!-- VNC 地址输入框 -->
+    <input type="text" id="vnc_url_input" placeholder="请输入 VNC WebSocket 地址（wss://...）">
+    <button onclick="connectVnc()">连接 VNC</button>
+    <button onclick="disconnectVnc()">断开连接</button>
+    <button onclick="toggleFullscreen()">全屏</button>
+    <button onclick="resizeVnc()">自适应窗口</button>
+  </div>
+  <div id="vnc_container"></div>
+
+  <!-- 你本地的 noVNC 1.4.0 引入，完全不动 -->
+  <script type="module">
+    import RFB from './core/rfb.js';
+    window.RFB = RFB;
+    console.log("✅ RFB 加载成功");
+  </script>
+
+  <script>
+    let rfb = null;
+    const container = document.getElementById('vnc_container');
+    // 获取输入框元素
+    const urlInput = document.getElementById('vnc_url_input');
+
+    // ===================== 可选：默认填充地址 =====================
+    urlInput.value = "wss://192.168.100.105/apis/subresources.kubevirt.io/v1/namespaces/default/virtualmachineinstances/dbp-08c3094d-c86a-4a99-aecc-3043592cac02/vnc";
+    // ============================================================
+
+    function connectVnc() {
+      if (!window.RFB) {
+        alert("RFB 加载中，请稍候重试");
+        return;
+      }
+
+      // 获取输入框中的地址
+      const VNC_URL = urlInput.value.trim();
+      if (!VNC_URL) {
+        alert("请输入 VNC 地址！");
+        return;
+      }
+
+      if (rfb) {
+        rfb.disconnect();
+        rfb = null;
+      }
+
+      try {
+        // noVNC 1.4.0 官方标准写法！！！
+        rfb = new RFB(container, VNC_URL);
+
+        // 1.4.0 必须这样配置
+        rfb.shared = true;
+        rfb.resizeRemote = true;
+
+        // 事件监听
+        rfb.addEventListener("connect", () => {
+          console.log("✅ 连接成功！");
+        });
+
+        rfb.addEventListener("disconnect", (e) => {
+          console.log("❌ 断开：", e.detail?.reason);
+          rfb = null;
+        });
+
+        rfb.addEventListener("error", (err) => {
+          console.error("💥 错误：", err);
+        });
+
+      } catch (e) {
+        console.error("初始化失败：", e);
+      }
+    }
+
+    function disconnectVnc() {
+      if (rfb) {
+        rfb.disconnect();
+        rfb = null;
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    function resizeVnc() {
+      if (rfb) rfb.resize();
+    }
+  </script>
+</body>
+</html>
